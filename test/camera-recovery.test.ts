@@ -44,7 +44,8 @@ test('worker death restores recording and frames after old ownership exits', { t
 });
 
 test('startup failure and cancellation settle and release all registry slots', { timeout: 10_000 }, async () => {
-  const runtime = getCameraRuntime({ ...settings, acquireTimeoutMs: 200, maxCameras: 1 });
+  // Allow the replacement camera's worker to start and complete RTSP negotiation.
+  const runtime = getCameraRuntime({ ...settings, maxCameras: 1 });
   const server = new CameraServer();
   try {
     await assert.rejects(runtime.acquire({ cameraId: 'missing', url: 'rtsp://127.0.0.1:1/camera' }), /timed out/);
