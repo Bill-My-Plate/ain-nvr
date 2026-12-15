@@ -21,7 +21,7 @@ The internal entry point is [index.ts](index.ts). The published package path `ai
 - `subscribeVideoAccessUnits()`: receives assembled H.264 access units after live RTP reordering.
 - `pauseMedia()` and `resumeMedia()`: reference-count pause requests so multiple consumers can coordinate pausing.
 - EventEmitter events: `state`, `ready`, `reconnecting`, `initial-error`, `packet-error`, and `subscriber-error` report lifecycle or processing events. `ready` carries the negotiated client session; error events carry an `Error`.
-- `RtspSessionManagerOptions` and `RtspStreamSessionOptions`: connection factory and retry settings; stream options also allow an arrival-time clock.
+- `RtspSessionManagerOptions` and `RtspStreamSessionOptions`: connection factory and retry settings; stream options also allow an arrival-time clock and connect and request timeouts for the default client of each attempt.
 - `RtspSessionLease`, `SessionState`, `RtspSessionInfo`, `RtspSessionTrackInfo`, and `RtspSessionSnapshot`: public lifecycle and negotiation shapes.
 - `MediaPacket` and `TrackDescription`: compatibility re-exports from the media module.
 

@@ -28,4 +28,11 @@ export interface CameraRuntimeOptions {
   readonly maxWorkerRestarts?: number;
   /** Restart delay in milliseconds. */
   readonly restartDelayMs?: number;
+  /** Upstream RTSP TCP or TLS connect timeout in milliseconds for each connection attempt. */
+  readonly rtspConnectTimeoutMs?: number;
+  /**
+   * Upstream RTSP request timeout in milliseconds for each connection attempt. Raise it for
+   * servers that hold a reply, such as DESCRIBE, until an on-demand source is ready.
+   */
+  readonly rtspRequestTimeoutMs?: number;
 }

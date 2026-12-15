@@ -32,7 +32,7 @@ export class RtspStreamSession extends EventEmitter {
   private pauseCount = 0;
   private snapshotValue: RtspSessionSnapshot | undefined;
   private readonly sessionSubscribers = new Set<(snapshot: RtspSessionSnapshot) => void>();
-/** Validates retry settings and initializes a client factory and arrival clock. */
+/** Validates retry settings and initializes a client factory, its timeouts, and an arrival clock. */
   public constructor(private readonly options: RtspStreamSessionOptions) {
     super();
     this.reconnectInitialMs = positiveInteger(
@@ -45,7 +45,14 @@ export class RtspStreamSession extends EventEmitter {
       DEFAULT_RECONNECT_MAXIMUM_MS,
       'reconnectMaximumMs',
     );
-    this.clientFactory = options.clientFactory ?? ((url) => new RtspClient({ url }));
+    this.clientFactory =
+      options.clientFactory ??
+      ((url) =>
+        new RtspClient({
+          url,
+          ...(options.connectTimeoutMs === undefined ? {} : { connectTimeoutMs: options.connectTimeoutMs }),
+          ...(options.requestTimeoutMs === undefined ? {} : { requestTimeoutMs: options.requestTimeoutMs }),
+        }));
     this.mediaProcessor = new RtspMediaProcessor(
       options.now ?? Date.now,
       (error) => { this.emit('packet-error', error); },
