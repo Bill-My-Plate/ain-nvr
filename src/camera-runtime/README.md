@@ -21,7 +21,7 @@ On Linux, a decoder child that fails during hardware decoding gets one CPU-only 
 - **`FrameOptions`** (type): JPEG request options, re-exported through camera.
 - **`RecordingHandle`** (type): Recording handle, re-exported through camera.
 - **`RecordingOptions`** (type): Recording request options, re-exported through camera.
-- **`CameraRuntimeOptions`** (type): Registry limits and timeouts.
+- **`CameraRuntimeOptions`** (type): Registry limits and timeouts, including the upstream RTSP connect and request timeouts that `CameraEngine` passes to its stream session.
 - **`CameraRuntime`** (type): Acquire and close contract.
 - **`getCameraRuntime`** (value): Returns the shared managed runtime for a context.
 

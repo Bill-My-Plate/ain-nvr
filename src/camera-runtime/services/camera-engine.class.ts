@@ -32,7 +32,11 @@ export class CameraEngine {
     framePort: MessagePort,
     private readonly send: (message: WorkerMessage) => void,
   ) {
-    this.session = new RtspStreamSession({ url });
+    this.session = new RtspStreamSession({
+      url,
+      connectTimeoutMs: settings.rtspConnectTimeoutMs,
+      requestTimeoutMs: settings.rtspRequestTimeoutMs,
+    });
     this.recording = new CameraRecordingController(
       this.session, cameraId, epoch, settings, send,
     );

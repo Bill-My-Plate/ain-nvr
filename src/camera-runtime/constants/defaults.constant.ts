@@ -7,4 +7,5 @@ export const defaults: RuntimeSettings = {
   firstFrameTimeoutMs: 30_000, callbackTimeoutMs: 10_000,
   maximumFrameBytes: 8 * 1024 * 1024, maximumFrameAgeMs: 2_000,
   maximumPendingEvents: 128, maxWorkerRestarts: 1, restartDelayMs: 500,
+  rtspConnectTimeoutMs: 5_000, rtspRequestTimeoutMs: 5_000,
 };

@@ -423,6 +423,14 @@ recordings, and any retry after a recording failure.
   concurrent-start limit wait for a slot. Camera acquisition has a 20-second
   deadline and worker commands have a 30-second deadline by default. These
   values are configurable through `CameraRuntimeOptions`.
+- Each managed upstream RTSP connection attempt has a 5-second connect timeout
+  (`rtspConnectTimeoutMs`) and a 5-second timeout per RTSP request
+  (`rtspRequestTimeoutMs`) by default. Raise the request timeout for servers
+  that hold a reply until an on-demand source is ready; for example, a relay
+  that answers `DESCRIBE` only after its upstream connects. Keep it below
+  `acquireTimeoutMs` so the first attempt can finish inside the acquisition
+  deadline. `RtspStreamSession` accepts the same values as `connectTimeoutMs`
+  and `requestTimeoutMs`.
 - `RtspClient` closes a connection after 15 seconds without RTP on a negotiated
   media channel by default. It also sends session keepalives and tries the
   other supported keepalive method if a camera rejects the first. A
