@@ -9,6 +9,7 @@ export type { RecordingHandle } from './types/recording-handle.interface.js';
 export type { RecordingOptions } from './types/recording-options.interface.js';
 export { CameraRecorder } from './services/camera-recorder.class.js';
 export { CompressedRingBuffer } from './services/compressed-ring-buffer.class.js';
+export { GlobalRingBufferBudget } from './services/global-ring-buffer-budget.class.js';
 export { LatestKeyframeCache } from './services/latest-keyframe-cache.class.js';
 export { RING_BUFFER_DEFAULTS } from './constants/ring-buffer-defaults.constant.js';
 export type { BufferedMediaPacket } from './types/buffered-media-packet.type.js';
