@@ -3,6 +3,7 @@ import { type CameraStatus } from '../../camera/index.js';
 import { RtspStreamSession } from '../../stream-session/index.js';
 import { CAMERA_RUNTIME_CONSTANTS } from '../constants/camera-runtime-numeric-values.constant.js';
 import { CameraFrameController } from './camera-frame-controller.class.js';
+import { CameraPacketBufferController } from './camera-packet-buffer-controller.class.js';
 import { CameraRecordingController } from './camera-recording-controller.class.js';
 import { serializeError } from '../utils/serialize-error.util.js';
 import { terminalCameraError } from '../utils/terminal-camera-error.util.js';
@@ -16,6 +17,7 @@ export class CameraEngine {
   private readonly abort = new AbortController();
   private readonly recording: CameraRecordingController;
   private readonly frames: CameraFrameController;
+  private readonly packetBuffers: CameraPacketBufferController;
   private readonly timer: NodeJS.Timeout;
   private readonly unsubscribe: () => void;
   private generation = 0;
@@ -40,9 +42,13 @@ export class CameraEngine {
       this.session, cameraId, epoch, settings, framePort, this.abort.signal,
       () => this.generation, send, () => this.publishStatus(),
     );
+    this.packetBuffers = new CameraPacketBufferController(
+      this.session, cameraId, () => this.generation,
+    );
     this.unsubscribe = this.session.subscribeSessionChanges((snapshot) => {
       this.generation = snapshot.generation;
       this.frames.onGeneration();
+      this.packetBuffers.onGeneration();
       this.publishStatus();
     });
     this.session.on('state', (state) => {
@@ -114,6 +120,7 @@ export class CameraEngine {
     this.state = 'closing';
     this.unsubscribe();
     this.frames.beginClose();
+    this.packetBuffers.close();
     clearInterval(this.timer);
     this.closing = (async () => {
       const results = await Promise.allSettled([

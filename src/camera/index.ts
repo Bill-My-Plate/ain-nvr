@@ -8,6 +8,14 @@ export type { RecordingConfiguration } from './types/recording-configuration.typ
 export type { RecordingHandle } from './types/recording-handle.interface.js';
 export type { RecordingOptions } from './types/recording-options.interface.js';
 export { CameraRecorder } from './services/camera-recorder.class.js';
+export { CompressedRingBuffer } from './services/compressed-ring-buffer.class.js';
+export { LatestKeyframeCache } from './services/latest-keyframe-cache.class.js';
+export { RING_BUFFER_DEFAULTS } from './constants/ring-buffer-defaults.constant.js';
+export type { BufferedMediaPacket } from './types/buffered-media-packet.type.js';
+export type { ExtractedFrameResult } from './types/extracted-frame-result.type.js';
+export type { LatestKeyframeEntry } from './types/latest-keyframe-entry.type.js';
+export type { RingBufferSlice } from './types/ring-buffer-slice.type.js';
+export type { TimestampSyncSource } from './types/timestamp-sync-source.type.js';
 export { cameraIdentity } from './utils/camera-identity.util.js';
 export { failure } from './utils/failure.util.js';
 export { frameProfile } from './utils/frame-profile.util.js';

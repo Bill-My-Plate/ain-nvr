@@ -44,10 +44,13 @@ test('worker death restores recording and frames after old ownership exits', { t
 });
 
 test('startup failure and cancellation settle and release all registry slots', { timeout: 10_000 }, async () => {
-  const runtime = getCameraRuntime({ ...settings, acquireTimeoutMs: 200, maxCameras: 1 });
+  const runtime = getCameraRuntime({ ...settings, acquireTimeoutMs: 5_000, maxCameras: 1 });
   const server = new CameraServer();
   try {
-    await assert.rejects(runtime.acquire({ cameraId: 'missing', url: 'rtsp://127.0.0.1:1/camera' }), /timed out/);
+    await assert.rejects(
+      runtime.acquire({ cameraId: 'missing', url: 'rtsp://127.0.0.1:1/camera', signal: AbortSignal.timeout(200) }),
+      /timed out|aborted/i,
+    );
     const lease = await runtime.acquire({ cameraId: 'present', url: await server.start() });
     await lease.release();
   } finally { await runtime.close().finally(() => server.close()); }

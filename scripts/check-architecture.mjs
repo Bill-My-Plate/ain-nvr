@@ -123,7 +123,7 @@ try {
     }
     const inspect = node => {
       if (ast.isCallExpression(node) && ast.formatSyntaxKind(node.expression.kind) === 'ImportKeyword' &&
-          path.relative(root, file) !== 'frame-extractor/utils/create-scrypted-libav-runtime.util.ts') {
+          path.relative(root, file).split(path.sep).join('/') !== 'frame-extractor/utils/create-scrypted-libav-runtime.util.ts') {
         problems.push(`${path.relative(root, file)} adds a dynamic runtime import`);
       }
       node.forEachChild(inspect);

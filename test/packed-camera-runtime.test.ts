@@ -16,8 +16,9 @@ test('packed package starts native camera workers from unrelated cwd in ESM and 
   const server = new CameraServer();
   try {
     const packageRoot = process.cwd();
-    const packed = JSON.parse(execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--json', '--pack-destination', temporary, '--cache', join(temporary, 'npm-cache')], {
-      cwd: packageRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    const packed = JSON.parse(execFileSync(npmCommand, ['pack', '--offline', '--ignore-scripts', '--json', '--pack-destination', temporary, '--cache', join(temporary, 'npm-cache')], {
+      cwd: packageRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32',
     })) as { filename: string }[];
     const modules = join(temporary, 'consumer', 'node_modules');
     const installed = join(modules, 'ain-nvr');

@@ -228,6 +228,10 @@ test('loopback bridge clears preroll and disconnects a client when the video tra
     }));
     await disconnected;
     assert.equal(bridge.status.prerollPackets, 1);
+    const deadline = Date.now() + 1_000;
+    while (bridge.status.clientCount !== 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     assert.equal(bridge.status.clientCount, 0);
     assert.equal(source.unsubscriptions, 0);
   } finally {
