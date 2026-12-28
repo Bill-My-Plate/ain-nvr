@@ -36,13 +36,19 @@ export async function decodeAnnexBToJpeg(
   }
 
   let tempDir: string | undefined;
+  let ownTempDir = false;
   let formatCtx: AVFormatContext | undefined;
   let decoder: AVCodecContext | undefined;
   let scaleFilter: AVFilter | undefined;
   let selectedFrame: AVFrame | undefined;
 
   try {
-    tempDir = await mkdtemp(join(tmpdir(), 'ain-nvr-idr-'));
+    if (request.tempDir !== undefined) {
+      tempDir = request.tempDir;
+    } else {
+      tempDir = await mkdtemp(join(tmpdir(), 'ain-nvr-idr-'));
+      ownTempDir = true;
+    }
     const h264Path = join(tempDir, 'slice.h264');
     await writeFile(h264Path, payload);
     request.signal?.throwIfAborted();
@@ -150,7 +156,7 @@ export async function decodeAnnexBToJpeg(
         // Ignore cleanup errors.
       }
     }
-    if (tempDir !== undefined) {
+    if (ownTempDir && tempDir !== undefined) {
       await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
     }
   }

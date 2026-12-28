@@ -12,6 +12,8 @@ export type AnnexBDecodeRequest = {
   maxWidth?: number | undefined;
   /** JPEG encoding quality from 1 to 100 (or 0..1 normalized). */
   jpegQuality: number;
+  /** Optional parent-owned temporary directory for crash-safe cleanup. */
+  tempDir?: string | undefined;
   /** Optional abort signal to stop decoding early. */
   signal?: AbortSignal | undefined;
 };

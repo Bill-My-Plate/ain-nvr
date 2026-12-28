@@ -1,4 +1,7 @@
 import { fork, type ChildProcess } from 'node:child_process';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AnnexBDecodeRequest, AnnexBDecodeResult } from '../../frame-extractor/index.js';
 import { privateEntry } from '../utils/private-entry.util.js';
 import { deferred } from '../utils/deferred.util.js';
@@ -23,7 +26,9 @@ export class OnDemandDecoderPool {
   private restartCount = 0;
   private lastDecodeMs = 0;
   private totalDecodeMs = 0;
+  private sweptStaleTempDirs = false;
   private readonly startedAt = new Map<number, number>();
+  private readonly tempDirs = new Map<number, string>();
 
   /** Returns the shared host-wide on-demand decoder pool singleton. */
   public static getShared(): OnDemandDecoderPool {
@@ -126,6 +131,7 @@ export class OnDemandDecoderPool {
       if (job === undefined) return;
       this.pending.delete(message.id);
       clearTimeout(job.timeout);
+      this.cleanupTempDir(message.id);
       const started = this.startedAt.get(message.id);
       this.startedAt.delete(message.id);
       this.active = Math.max(0, this.active - 1);
@@ -146,6 +152,7 @@ export class OnDemandDecoderPool {
       for (const [id, job] of this.pending) {
         this.pending.delete(id);
         this.startedAt.delete(id);
+        this.cleanupTempDir(id);
         clearTimeout(job.timeout);
         this.failedCount += 1;
         job.result.reject(new Error('On-demand decoder process exited unexpectedly.'));
@@ -167,11 +174,31 @@ export class OnDemandDecoderPool {
         continue;
       }
       try {
+        if (!this.sweptStaleTempDirs) {
+          this.sweptStaleTempDirs = true;
+          this.sweepStaleTempDirs();
+        }
         const child = this.ensureChild();
         this.active += 1;
         this.startedAt.set(job.id, Date.now());
         this.pending.set(job.id, job);
-        child.send({ id: job.id, request: job.request });
+        void mkdtemp(join(tmpdir(), `ain-nvr-idr-${process.pid}-`))
+          .then((dir) => {
+            if (!this.pending.has(job.id)) {
+              void rm(dir, { recursive: true, force: true }).catch(() => undefined);
+              return;
+            }
+            this.tempDirs.set(job.id, dir);
+            child.send({
+              id: job.id,
+              request: { ...job.request, tempDir: dir },
+            });
+          })
+          .catch(() => {
+            if (this.pending.has(job.id)) {
+              child.send({ id: job.id, request: job.request });
+            }
+          });
       } catch (error) {
         this.active = Math.max(0, this.active - 1);
         this.pending.delete(job.id);
@@ -200,6 +227,7 @@ export class OnDemandDecoderPool {
     if (activeJob !== undefined) {
       this.pending.delete(id);
       this.startedAt.delete(id);
+      this.cleanupTempDir(id);
       clearTimeout(activeJob.timeout);
       this.active = Math.max(0, this.active - 1);
       this.failedCount += 1;
@@ -217,5 +245,33 @@ export class OnDemandDecoderPool {
       }
       this.pump();
     }
+  }
+
+  private cleanupTempDir(id: number): void {
+    const dir = this.tempDirs.get(id);
+    if (dir === undefined) return;
+    this.tempDirs.delete(id);
+    void rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  /**
+   * Lightweight startup sweep removing orphaned `ain-nvr-idr-*` temp folders
+   * older than 5 minutes (safe across concurrent instances and Windows locks).
+   */
+  private sweepStaleTempDirs(): void {
+    const root = tmpdir();
+    const staleBeforeMs = Date.now() - 5 * 60 * 1_000;
+    void readdir(root)
+      .then(async (entries) => {
+        for (const entry of entries) {
+          if (!entry.startsWith('ain-nvr-idr-')) continue;
+          const fullPath = join(root, entry);
+          const info = await stat(fullPath).catch(() => undefined);
+          if (info?.isDirectory() && info.mtimeMs < staleBeforeMs) {
+            await rm(fullPath, { recursive: true, force: true }).catch(() => undefined);
+          }
+        }
+      })
+      .catch(() => undefined);
   }
 }
