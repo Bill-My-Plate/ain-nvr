@@ -58,8 +58,13 @@ function startCameraWorkerEntry(): void {
     if (message.command.type === 'close') void engine.close().catch(() => undefined);
     queue = queue.then(async () => {
       try {
-        await engine.execute(message.command);
-        port.postMessage({ kind: 'response', epoch, id: message.id });
+        const result = await engine.execute(message.command);
+        port.postMessage({
+          kind: 'response',
+          epoch,
+          id: message.id,
+          ...(result !== undefined ? { result } : {}),
+        });
       } catch (error) {
         port.postMessage({ kind: 'response', epoch, id: message.id, error: serializeError(error) });
       } finally {

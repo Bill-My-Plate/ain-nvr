@@ -19,7 +19,7 @@ export class CameraWorkerHost {
   private readonly frames: MessagePort;
   private readonly ready = deferred<void>();
   private readonly exited = deferred<void>();
-  private readonly requests = new Map<number, ReturnType<typeof deferred<void>>>();
+  private readonly requests = new Map<number, ReturnType<typeof deferred<unknown>>>();
   private requestId = 0;
   private dead = false;
   private failed = false;
@@ -81,7 +81,7 @@ export class CameraWorkerHost {
         else this.ready.resolve();
       } else if (message.kind === 'response') {
         const pending = this.requests.get(message.id);
-        if (message.error === undefined) pending?.resolve();
+        if (message.error === undefined) pending?.resolve(message.result);
         else pending?.reject(deserializeError(message.error));
       } else if (message.kind === 'fatal')
         this.fail(deserializeError(message.error), message.terminal);
@@ -106,20 +106,24 @@ export class CameraWorkerHost {
   /**
    * Request.
    */
-  public async request(
+  public async request<T = void>(
     command: Command,
     timeout = this.settings.operationTimeoutMs,
-  ): Promise<void> {
+  ): Promise<T> {
     if (this.dead || (this.closing !== undefined && command.type !== 'close'))
       throw failure('ECLOSED', 'Camera worker is closed.');
     if (this.requests.size >= CAMERA_RUNTIME_CONSTANTS.maximumPendingCameraCommands)
       throw failure('EBUSY', 'Too many pending camera commands.');
     const id = ++this.requestId;
-    const request = deferred<void>();
+    const request = deferred<unknown>();
     this.requests.set(id, request);
     try {
       this.send({ kind: 'request', epoch: this.epoch, id, command });
-      await deadline(request.promise, timeout, `Camera ${command.type} operation timed out.`);
+      return (await deadline(
+        request.promise,
+        timeout,
+        `Camera ${command.type} operation timed out.`,
+      )) as T;
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'ETIMEDOUT' && command.type !== 'close')
         this.fail(asError(error), false);

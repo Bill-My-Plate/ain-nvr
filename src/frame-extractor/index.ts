@@ -24,3 +24,6 @@ export { isScryptedLibavAvailable } from './utils/is-scrypted-libav-available.ut
 export { createScryptedLibavRuntime } from './utils/create-scrypted-libav-runtime.util.js';
 export { SharedRtspFrameExtractor } from './services/shared-rtsp-frame-extractor.class.js';
 export type { SharedRtspFrameExtractorOptions } from './types/shared-rtsp-frame-extractor-options.interface.js';
+export { decodeAnnexBToJpeg } from './utils/decode-annex-b-to-jpeg.util.js';
+export type { AnnexBDecodeRequest } from './types/annex-b-decode-request.type.js';
+export type { AnnexBDecodeResult } from './types/annex-b-decode-result.type.js';

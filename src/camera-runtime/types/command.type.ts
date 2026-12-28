@@ -41,6 +41,24 @@ export type Command =
       consumerId: string;
     }
   | {
+      /** Requests the latest main-stream IDR Annex-B slice for on-demand snapshot decoding. */
+      type: 'keyframe-slice';
+    }
+  | {
+      /** Requests a pinned GOP slice covering `targetTimestampMs` for HD event extraction. */
+      type: 'event-gop-slice';
+      /** Target original capture timestamp in epoch milliseconds. */
+      targetTimestampMs: number;
+      /** Maximum acceptable delta between target and actual frame timestamp (ms). */
+      maxDeltaMs: number;
+    }
+  | {
+      /** Enables or pauses compressed event ring buffering on the camera session. */
+      type: 'set-event-buffering';
+      /** Whether event ring buffering should retain incoming GOPs. */
+      enabled: boolean;
+    }
+  | {
       /** Discriminant or media type used to interpret this value. */
       type: 'close';
     };

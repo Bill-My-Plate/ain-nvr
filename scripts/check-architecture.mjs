@@ -47,7 +47,7 @@ function expectedRoleFolder(filename) {
   if (filename.endsWith('.constant.ts')) return 'constants';
   if (filename.endsWith('-error.class.ts')) return 'errors';
   if (filename.endsWith('.class.ts')) return 'services';
-  if (['camera-worker-entry.ts', 'decoder-process-entry.ts'].includes(filename)) return 'entries';
+  if (['camera-worker-entry.ts', 'decoder-process-entry.ts', 'on-demand-decoder-entry.ts'].includes(filename)) return 'entries';
   return null;
 }
 function cycleIn(graph) {
@@ -100,7 +100,7 @@ try {
       for (const statement of source.statements) {
         if (ast.isImportDeclaration(statement) || ast.isExportDeclaration(statement) ||
             declarations.includes(statement)) continue;
-        if (['camera-worker-entry.ts', 'decoder-process-entry.ts'].includes(path.basename(file)) &&
+        if (['camera-worker-entry.ts', 'decoder-process-entry.ts', 'on-demand-decoder-entry.ts'].includes(path.basename(file)) &&
             ast.isExpressionStatement(statement)) continue;
         problems.push(`${path.relative(root, file)} has an unexpected top-level statement`);
       }
@@ -110,7 +110,7 @@ try {
     }
     if (isModule && declarations.length === 1 &&
         !/^[a-z0-9]+(?:-[a-z0-9]+)*\.(type|interface|class|util|constant|enum)\.ts$/.test(path.basename(file)) &&
-        !['camera-worker-entry.ts', 'decoder-process-entry.ts'].includes(path.basename(file))) {
+        !['camera-worker-entry.ts', 'decoder-process-entry.ts', 'on-demand-decoder-entry.ts'].includes(path.basename(file))) {
       problems.push(`${path.relative(root, file)} needs a kebab-case role suffix`);
     }
     for (const declaration of declarations) {

@@ -23,6 +23,8 @@ export type WorkerMessage =
       epoch: number;
       /** Identifier used to match this request, resource, or response. */
       id: number;
+      /** Optional response payload returned by query commands. */
+      result?: unknown;
       /** Failure associated with this event or operation. */
       error?: WireError;
     }

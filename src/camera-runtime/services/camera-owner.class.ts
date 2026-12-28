@@ -1,8 +1,16 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { CameraWorkerHost } from './camera-worker-host.class.js';
+import { OnDemandDecoderPool } from './on-demand-decoder-pool.class.js';
 import { StartupLimiter } from './startup-limiter.class.js';
-import { frameProfile } from '../../camera/index.js';
-import { recordingConfiguration } from '../../camera/index.js';
+import {
+  frameProfile,
+  recordingConfiguration,
+  LatestKeyframeCache,
+  type FrameExtractionOptions,
+  type FrameExtractionResult,
+  type KeyframeSnapshotOptions,
+  type KeyframeSnapshotResult,
+} from '../../camera/index.js';
 import { asError } from '../../shared/index.js';
 import { deadline } from '../utils/deadline.util.js';
 import { deferred } from '../utils/deferred.util.js';
@@ -39,6 +47,10 @@ export class CameraOwner {
   private restarts = 0;
   private nextConsumer = 0;
   private statusValue: CameraStatus;
+  private readonly keyframeCache: LatestKeyframeCache;
+  private lastKeyframeIdentity: string | undefined;
+  private lastKeyframeGeneration: number | undefined;
+  private readonly snapshotDimensions = new Map<string, { width: number; height: number }>();
   /**
    * Creates the instance and initializes its state.
    */
@@ -48,6 +60,7 @@ export class CameraOwner {
     readonly settings: RuntimeSettings,
     private readonly limiter: StartupLimiter,
   ) {
+    this.keyframeCache = new LatestKeyframeCache(cameraId);
     this.statusValue = {
       cameraId,
       state: 'starting',
@@ -512,6 +525,148 @@ export class CameraOwner {
       });
     }
   }
+  /**
+   * Returns a cached or freshly decoded JPEG snapshot of the latest main-stream IDR keyframe.
+   */
+  public async getKeyframeSnapshot(
+    options?: KeyframeSnapshotOptions,
+  ): Promise<KeyframeSnapshotResult | undefined> {
+    this.assertOpen();
+    await this.ready();
+    const host = this.host;
+    if (host === undefined) return undefined;
+
+    const maxWidth = options?.maxWidth ?? 512;
+    const jpegQuality = options?.jpegQuality ?? 85;
+    const slice = await host.request<
+      | {
+          accessUnits: Buffer[];
+          codecConfig?: Buffer | undefined;
+          captureTimestampMs: number;
+          streamGeneration: number;
+          keyframeIdentity: string;
+        }
+      | undefined
+    >({ type: 'keyframe-slice' });
+    if (slice === undefined || slice.accessUnits.length === 0) return undefined;
+
+    if (
+      this.lastKeyframeGeneration !== slice.streamGeneration ||
+      this.lastKeyframeIdentity !== slice.keyframeIdentity
+    ) {
+      if (this.lastKeyframeGeneration !== slice.streamGeneration) {
+        this.snapshotDimensions.clear();
+      }
+      this.lastKeyframeGeneration = slice.streamGeneration;
+      this.lastKeyframeIdentity = slice.keyframeIdentity;
+      this.keyframeCache.recordKeyframe({
+        data: slice.accessUnits[0]!,
+        ptsMs: slice.captureTimestampMs,
+        dtsMs: slice.captureTimestampMs,
+        streamGeneration: slice.streamGeneration,
+        isKeyframe: true,
+        codecConfig: slice.codecConfig,
+        byteLength: slice.accessUnits[0]!.length,
+      });
+    }
+
+    const latest = this.keyframeCache.getLatest();
+    if (latest === undefined) return undefined;
+    const cacheKey = this.keyframeCache.buildCacheKey(latest, maxWidth, jpegQuality);
+
+    const decoded = await this.keyframeCache.getOrDecodeSnapshot(
+      maxWidth,
+      jpegQuality,
+      async () => {
+        const result = await OnDemandDecoderPool.getShared().decode({
+          accessUnits: slice.accessUnits,
+          codecConfig: slice.codecConfig,
+          maxWidth,
+          jpegQuality,
+          signal: options?.signal,
+        });
+        if (result === undefined) {
+          throw new Error('Failed to decode main-stream IDR keyframe.');
+        }
+        this.snapshotDimensions.set(cacheKey, {
+          width: result.width,
+          height: result.height,
+        });
+        return result.data;
+      },
+    );
+    if (decoded === undefined) return undefined;
+    const dims = this.snapshotDimensions.get(cacheKey) ?? { width: 0, height: 0 };
+    return {
+      data: decoded.data,
+      captureTimestampMs: decoded.captureTimestampMs,
+      streamGeneration: decoded.streamGeneration,
+      keyframeIdentity: decoded.keyframeIdentity,
+      width: dims.width,
+      height: dims.height,
+      cacheHit: decoded.cacheHit,
+    };
+  }
+
+  /**
+   * Extracts a single HD JPEG frame near `targetTimestampMs` from the compressed ring buffer.
+   */
+  public async extractFrameAt(
+    options: FrameExtractionOptions,
+  ): Promise<FrameExtractionResult | undefined> {
+    this.assertOpen();
+    await this.ready();
+    const host = this.host;
+    if (host === undefined) return undefined;
+
+    const maxDeltaMs = options.maxDeltaMs ?? 250;
+    const jpegQuality = options.jpegQuality ?? 90;
+    const slice = await host.request<
+      | {
+          accessUnits: Buffer[];
+          codecConfig?: Buffer | undefined;
+          targetFrameIndex: number;
+          actualTimestampMs: number;
+          deltaMs: number;
+          streamGeneration: number;
+        }
+      | undefined
+    >({
+      type: 'event-gop-slice',
+      targetTimestampMs: options.targetTimestampMs,
+      maxDeltaMs,
+    });
+    if (slice === undefined || slice.accessUnits.length === 0) return undefined;
+
+    const result = await OnDemandDecoderPool.getShared().decode({
+      accessUnits: slice.accessUnits,
+      codecConfig: slice.codecConfig,
+      targetFrameIndex: slice.targetFrameIndex,
+      jpegQuality,
+      signal: options.signal,
+    });
+    if (result === undefined) return undefined;
+    return {
+      data: result.data,
+      actualTimestampMs: slice.actualTimestampMs,
+      deltaMs: slice.deltaMs,
+      streamGeneration: slice.streamGeneration,
+      width: result.width,
+      height: result.height,
+    };
+  }
+
+  /**
+   * Enables or pauses compressed event ring buffering on the worker session.
+   */
+  public async setEventBufferingEnabled(enabled: boolean): Promise<void> {
+    this.assertOpen();
+    await this.ready();
+    const host = this.host;
+    if (host === undefined) return;
+    await host.request({ type: 'set-event-buffering', enabled });
+  }
+
   /**
    * Assert Open.
    */

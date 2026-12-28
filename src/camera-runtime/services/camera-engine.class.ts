@@ -96,8 +96,8 @@ export class CameraEngine {
     this.statusPending = false;
   }
 
-  /** Routes a worker command to the recording or frame owner. */
-  public async execute(command: Command): Promise<void> {
+  /** Routes a worker command to the recording, frame, or packet buffer owner. */
+  public async execute(command: Command): Promise<unknown> {
     if (command.type === 'close') return this.close();
     this.abort.signal.throwIfAborted();
     if (command.type === 'record') {
@@ -109,8 +109,63 @@ export class CameraEngine {
     } else if (command.type === 'stop') {
       await this.recording.stop(command.consumerId);
       await this.frames.stop(command.consumerId);
+    } else if (command.type === 'set-event-buffering') {
+      this.packetBuffers.setRingBufferEnabled(command.enabled);
+      return undefined;
+    } else if (command.type === 'keyframe-slice') {
+      const entry = this.packetBuffers.keyframes.getLatest();
+      if (entry === undefined) return undefined;
+      return {
+        accessUnits: [entry.packet.data],
+        codecConfig: entry.packet.codecConfig,
+        captureTimestampMs: entry.captureTimestampMs,
+        streamGeneration: entry.streamGeneration,
+        keyframeIdentity: entry.keyframeIdentity,
+      };
+    } else if (command.type === 'event-gop-slice') {
+      const slice = this.packetBuffers.events.pinSliceForTimestamp(
+        command.targetTimestampMs,
+        this.generation,
+      );
+      if (slice === undefined || slice.packets.length === 0) return undefined;
+      try {
+        // Packets are in DTS (decode) order for feeding the decoder, while
+        // decoder output frames arrive in PTS (presentation) order. Sort a
+        // copy by original capture PTS so `targetFrameIndex` matches the
+        // right frame even when B-frames are present.
+        const presentationOrder = [...slice.packets].sort(
+          (a, b) => a.ptsMs - b.ptsMs,
+        );
+        let bestIndex = 0;
+        let bestDelta = Infinity;
+        let bestPts = presentationOrder[0]!.ptsMs;
+        for (let i = 0; i < presentationOrder.length; i += 1) {
+          const pts = presentationOrder[i]!.ptsMs;
+          const delta = Math.abs(pts - command.targetTimestampMs);
+          if (delta < bestDelta) {
+            bestDelta = delta;
+            bestIndex = i;
+            bestPts = pts;
+          }
+        }
+        if (bestDelta > command.maxDeltaMs) return undefined;
+        const firstWithConfig = slice.packets.find(
+          (packet) => packet.codecConfig !== undefined && packet.codecConfig.length > 0,
+        );
+        return {
+          accessUnits: slice.packets.map((packet) => packet.data),
+          codecConfig: firstWithConfig?.codecConfig,
+          targetFrameIndex: bestIndex,
+          actualTimestampMs: bestPts,
+          deltaMs: bestDelta,
+          streamGeneration: slice.streamGeneration,
+        };
+      } finally {
+        slice.release();
+      }
     }
     this.publishStatus();
+    return undefined;
   }
 
   /** Stops consumers, then the session, and finally the frame message port. */

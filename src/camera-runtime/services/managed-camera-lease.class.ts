@@ -2,8 +2,12 @@ import { CameraOwner } from './camera-owner.class.js';
 
 import { failure } from '../../camera/index.js';
 import type { CameraLease } from '../../camera/index.js';
+import type { FrameExtractionOptions } from '../../camera/index.js';
+import type { FrameExtractionResult } from '../../camera/index.js';
 import type { FrameHandle } from '../../camera/index.js';
 import type { FrameOptions } from '../../camera/index.js';
+import type { KeyframeSnapshotOptions } from '../../camera/index.js';
+import type { KeyframeSnapshotResult } from '../../camera/index.js';
 import type { RecordingHandle } from '../../camera/index.js';
 import type { RecordingOptions } from '../../camera/index.js';
 /**
@@ -68,6 +72,31 @@ export class ManagedCameraLease implements CameraLease {
         },
       }),
     );
+  }
+  /**
+   * Returns a cached or freshly decoded JPEG snapshot of the latest main-stream IDR keyframe.
+   */
+  public getKeyframeSnapshot(
+    options?: KeyframeSnapshotOptions,
+  ): Promise<KeyframeSnapshotResult | undefined> {
+    this.assertActive();
+    return this.owner.getKeyframeSnapshot(options);
+  }
+  /**
+   * Extracts a single HD JPEG frame near `targetTimestampMs` from the compressed ring buffer.
+   */
+  public extractFrameAt(
+    options: FrameExtractionOptions,
+  ): Promise<FrameExtractionResult | undefined> {
+    this.assertActive();
+    return this.owner.extractFrameAt(options);
+  }
+  /**
+   * Enables or pauses compressed event ring buffering on the shared camera session.
+   */
+  public setEventBufferingEnabled(enabled: boolean): Promise<void> {
+    this.assertActive();
+    return this.owner.setEventBufferingEnabled(enabled);
   }
   /**
    * Release.

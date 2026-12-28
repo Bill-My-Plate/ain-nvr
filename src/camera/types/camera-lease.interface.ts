@@ -3,6 +3,10 @@ import type { FrameOptions } from './frame-options.interface.js';
 import type { RecordingHandle } from './recording-handle.interface.js';
 import type { FrameHandle } from './frame-handle.interface.js';
 import type { CameraStatus } from './camera-status.interface.js';
+import type { FrameExtractionOptions } from './frame-extraction-options.type.js';
+import type { FrameExtractionResult } from './frame-extraction-result.type.js';
+import type { KeyframeSnapshotOptions } from './keyframe-snapshot-options.type.js';
+import type { KeyframeSnapshotResult } from './keyframe-snapshot-result.type.js';
 /**
  * Per-caller operations and status view for one shared camera owner.
  */
@@ -25,6 +29,18 @@ export interface CameraLease {
    * Starts a JPEG frame consumer on this camera lease.
    */
   startFrames(options: FrameOptions): Promise<FrameHandle>;
+  /**
+   * Returns a cached or freshly decoded JPEG snapshot of the latest main-stream IDR keyframe.
+   */
+  getKeyframeSnapshot?(options?: KeyframeSnapshotOptions): Promise<KeyframeSnapshotResult | undefined>;
+  /**
+   * Extracts a single HD JPEG frame near `targetTimestampMs` from the compressed event ring buffer.
+   */
+  extractFrameAt?(options: FrameExtractionOptions): Promise<FrameExtractionResult | undefined>;
+  /**
+   * Enables or pauses compressed event ring buffering on this camera session.
+   */
+  setEventBufferingEnabled?(enabled: boolean): Promise<void>;
   /**
    * Releases this caller’s reference to the shared camera.
    */
