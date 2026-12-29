@@ -9,6 +9,7 @@ export class TrackClockIndexer<TLocation> {
   private readonly unwrapper = new RtpTimestampUnwrapper();
   private clockMapper: RtpClockMapper | undefined;
   private clockSource: 'arrival' | 'rtcp-sr' | undefined;
+  private lastAnchorTimeMs: number | undefined;
   private activeSsrc: number | undefined;
   private lastRawTimestamp: number | undefined;
   private lastArrivalTimeMs: number | undefined;
@@ -47,6 +48,7 @@ export class TrackClockIndexer<TLocation> {
     this.unwrapper.reset();
     this.clockMapper = undefined;
     this.clockSource = undefined;
+    this.lastAnchorTimeMs = undefined;
     this.activeSsrc = undefined;
     this.lastRawTimestamp = undefined;
     this.lastArrivalTimeMs = undefined;
@@ -71,6 +73,7 @@ export class TrackClockIndexer<TLocation> {
     const unwrapped = this.unwrapper.unwrap(report.rtpTimestamp);
     this.clockMapper = new RtpClockMapper(unwrapped, timeMs, this.track.clockRate);
     this.clockSource = 'rtcp-sr';
+    this.lastAnchorTimeMs = timeMs;
     this.needsBoundaryAnchor = false;
     return [
       {
@@ -104,6 +107,7 @@ export class TrackClockIndexer<TLocation> {
     if (this.clockMapper === undefined) {
       this.clockMapper = new RtpClockMapper(unwrapped, packet.arrivalTimeMs, this.track.clockRate);
       this.clockSource = 'arrival';
+      this.lastAnchorTimeMs = packet.arrivalTimeMs;
       events.push(this.anchor(location, packet.arrivalTimeMs, rtp.timestamp, 'arrival'));
     } else if (previousTimestamp !== undefined && previousArrival !== undefined) {
       let timestampDelta = rtp.timestamp - previousTimestamp;
@@ -124,6 +128,7 @@ export class TrackClockIndexer<TLocation> {
           this.track.clockRate,
         );
         this.clockSource = 'arrival';
+        this.lastAnchorTimeMs = packet.arrivalTimeMs;
         events.push(this.anchor(location, packet.arrivalTimeMs, rtp.timestamp, 'arrival'));
       }
     }
@@ -144,6 +149,32 @@ export class TrackClockIndexer<TLocation> {
     const timeMs = Math.max(this.lastIndexedTimeMs ?? mapped, mapped);
     this.lastIndexedTimeMs = timeMs;
     return { timeMs, events };
+  }
+
+  /**
+   * Returns honest synchronization status for this track based on the latest
+   * accepted clock anchor (never claims RTCP SR unless a valid SR was seen).
+   */
+  public getSyncStatus(nowMs = Date.now()): {
+    source: 'rtcp-sr' | 'arrival';
+    lastAnchorTimeMs?: number | undefined;
+    anchorAgeMs?: number | undefined;
+  } {
+    if (this.clockSource === 'rtcp-sr' && this.lastAnchorTimeMs !== undefined) {
+      return {
+        source: 'rtcp-sr',
+        lastAnchorTimeMs: this.lastAnchorTimeMs,
+        anchorAgeMs: Math.max(0, nowMs - this.lastAnchorTimeMs),
+      };
+    }
+    return {
+      source: 'arrival',
+      lastAnchorTimeMs: this.lastAnchorTimeMs,
+      anchorAgeMs:
+        this.lastAnchorTimeMs !== undefined
+          ? Math.max(0, nowMs - this.lastAnchorTimeMs)
+          : undefined,
+    };
   }
 
   /** Builds an index event for an arrival, RTCP, or segment clock anchor. */
