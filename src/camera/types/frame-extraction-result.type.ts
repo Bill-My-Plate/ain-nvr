@@ -14,4 +14,8 @@ export type FrameExtractionResult = {
   width: number;
   /** Output JPEG height in pixels. */
   height: number;
+  /** Honest timestamp sync provenance when available from the clock indexer. */
+  syncSource?: 'rtcp-sr' | 'arrival' | undefined;
+  /** Age in milliseconds of the last accepted sync anchor when available. */
+  anchorAgeMs?: number | undefined;
 };

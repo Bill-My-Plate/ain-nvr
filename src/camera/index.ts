@@ -1,5 +1,6 @@
 export type { CommittedSegment } from '../recording-storage/index.js';
 export type { CameraLease } from './types/camera-lease.interface.js';
+export type { CameraRuntimeMetrics } from './types/camera-runtime-metrics.type.js';
 export type { CameraStatus } from './types/camera-status.interface.js';
 export type { FrameHandle } from './types/frame-handle.interface.js';
 export type { FrameOptions } from './types/frame-options.interface.js';

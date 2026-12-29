@@ -668,6 +668,17 @@ export class CameraOwner {
   }
 
   /**
+   * Returns lightweight aggregated runtime metrics for the shared on-demand decoder pool.
+   */
+  public getRuntimeMetrics(): {
+    onDemandPool: ReturnType<OnDemandDecoderPool['getMetrics']>;
+  } {
+    return {
+      onDemandPool: OnDemandDecoderPool.getShared().getMetrics(),
+    };
+  }
+
+  /**
    * Assert Open.
    */
   private assertOpen(): void {

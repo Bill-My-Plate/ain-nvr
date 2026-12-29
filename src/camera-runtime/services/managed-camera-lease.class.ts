@@ -2,6 +2,7 @@ import { CameraOwner } from './camera-owner.class.js';
 
 import { failure } from '../../camera/index.js';
 import type { CameraLease } from '../../camera/index.js';
+import type { CameraRuntimeMetrics } from '../../camera/index.js';
 import type { FrameExtractionOptions } from '../../camera/index.js';
 import type { FrameExtractionResult } from '../../camera/index.js';
 import type { FrameHandle } from '../../camera/index.js';
@@ -97,6 +98,13 @@ export class ManagedCameraLease implements CameraLease {
   public setEventBufferingEnabled(enabled: boolean): Promise<void> {
     this.assertActive();
     return this.owner.setEventBufferingEnabled(enabled);
+  }
+  /**
+   * Returns lightweight aggregated runtime metrics for the shared on-demand decoder pool.
+   */
+  public getRuntimeMetrics(): CameraRuntimeMetrics {
+    this.assertActive();
+    return this.owner.getRuntimeMetrics();
   }
   /**
    * Release.

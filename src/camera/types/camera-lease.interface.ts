@@ -3,6 +3,7 @@ import type { FrameOptions } from './frame-options.interface.js';
 import type { RecordingHandle } from './recording-handle.interface.js';
 import type { FrameHandle } from './frame-handle.interface.js';
 import type { CameraStatus } from './camera-status.interface.js';
+import type { CameraRuntimeMetrics } from './camera-runtime-metrics.type.js';
 import type { FrameExtractionOptions } from './frame-extraction-options.type.js';
 import type { FrameExtractionResult } from './frame-extraction-result.type.js';
 import type { KeyframeSnapshotOptions } from './keyframe-snapshot-options.type.js';
@@ -41,6 +42,10 @@ export interface CameraLease {
    * Enables or pauses compressed event ring buffering on this camera session.
    */
   setEventBufferingEnabled?(enabled: boolean): Promise<void>;
+  /**
+   * Returns lightweight aggregated runtime metrics for the shared on-demand decoder pool.
+   */
+  getRuntimeMetrics?(): CameraRuntimeMetrics;
   /**
    * Releases this caller’s reference to the shared camera.
    */
